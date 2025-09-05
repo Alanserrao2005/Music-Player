@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vanilla JS Music Player</title>
+  <style>
+    :root {
+      --bg: #0f1222;
+      --card: #171a2e;
+      --muted: #9aa4b2;
+      --text: #eaf0ff;
+      --accent: #7c5cff;
+      --accent-2: #24d3ee;
+      --ring: #ffffff33;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(80rem 60rem at 10% -10%, #1e2445 0%, var(--bg) 40%),
+                  radial-gradient(70rem 50rem at 110% 120%, #0b485b 0%, var(--bg) 35%);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+    }
+
+    .player {
+      width: min(920px, 96vw);
+      background: linear-gradient(180deg, #1b1f36 0%, var(--card) 100%);
+      border-radius: 24px;
+      box-shadow: 0 10px 40px #00000066, inset 0 1px 0 #ffffff08;
+      border: 1px solid #ffffff12;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 22px;
+    }
+    @media (max-width: 760px) {
+      .player { grid-template-columns: 1fr; }
+    }
+
+    .art {
+      position: relative;
+      width: 100%; aspect-ratio: 1/1;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #0b0f1d;
+      border: 1px solid #ffffff12;
+      box-shadow: 0 8px 24px #00000066;
+      display: grid; place-items: center;
+      user-select: none;
+    }
+    .art img {
+      width: 100%; height: 100%; object-fit: cover;
+      filter: saturate(1.05) contrast(1.06);
+      transform: scale(1.01);
+    }
+    .badge {
+      position: absolute; left: 12px; top: 12px;
+      background: #00000066; backdrop-filter: blur(8px);
+      border: 1px solid #ffffff22;
+      padding: 6px 10px; border-radius: 999px;
+      font-size: 12px; color: var(--text);
+    }
+
+    .meta {
+      display: grid; gap: 2px;
+    }
+    .title { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+    .artist { color: var(--muted); font-size: 14px; }
+
+    .row { display: flex; align-items: center; gap: 12px; }
+
+    .controls {
+      display: flex; align-items: center; gap: 10px;
+      background: #0b0f1d;
+      border: 1px solid #ffffff12;
+      border-radius: 14px; padding: 10px;
+      box-shadow: inset 0 1px 0 #ffffff10;
+    }
+    .btn {
+      appearance: none; border: 0; cursor: pointer;
+      background: #131833; color: var(--text);
+      border: 1px solid #ffffff1a;
+      padding: 10px; border-radius: 12px;
+      display: grid; place-items: center;
+      transition: transform .06s ease, background .2s ease, box-shadow .2s ease;
+      box-shadow: 0 2px 0 #00000080, inset 0 1px 0 #ffffff10;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.toggled { outline: 2px solid var(--accent); }
+    .btn.large { padding: 14px 18px; font-size: 18px; }
+
+    .range {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 10px; border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      position: relative;
+      outline: none; border: 0;
+    }
+    .range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--ring); cursor: pointer; }
+    .range::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--ring); cursor: pointer; }
+
+    .progress-wrap { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+    .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+
+    .volume { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+
+    .pane {
+      display: grid; gap: 14px;
+      background: #10142b;
+      border: 1px solid #ffffff12; border-radius: 14px; padding: 14px;
+      box-shadow: inset 0 1px 0 #ffffff10;
+    }
+
+    .options { display: flex; gap: 10px; flex-wrap: wrap; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #0b0f1d; color: var(--text);
+      border: 1px solid #ffffff12; border-radius: 999px; padding: 8px 12px;
+      font-size: 12px;
+    }
+    .chip input { transform: translateY(1px); }
+
+    .playlist {
+      display: grid; gap: 8px; max-height: 340px; overflow: auto; padding-right: 6px;
+    }
+    .track { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; cursor: pointer; }
+    .track:hover { background: #ffffff08; }
+    .track.active { outline: 2px solid var(--accent); background: #ffffff06; }
+    .track img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+    .track .t-title { font-size: 14px; font-weight: 600; }
+    .track .t-artist { font-size: 12px; color: var(--muted); }
+
+    .divider { height: 1px; background: #ffffff14; margin: 4px 0; }
+
+    .header { display: flex; align-items: center; justify-content: space-between; }
+    .header .search { flex: 1; margin-left: 12px; }
+    .search input {
+      width: 100%; background: #0b0f1d; color: var(--text);
+      border: 1px solid #ffffff1a; border-radius: 10px; padding: 10px 12px;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="player" role="region" aria-label="Music player">
+    <div class="left">
+      <div class="art" aria-hidden="true">
+        <span class="badge" id="badge">PLAYING</span>
+        <img id="cover" alt="Album cover" src="covers/runaway.jpg" />
+      </div>
+    </div>
+
+    <div class="right" style="display:grid; gap:16px;">
+      <div class="header">
+        <div class="meta">
+          <div class="title" id="title">—</div>
+          <div class="artist" id="artist">—</div>
+        </div>
+        <div class="search">
+          <input id="search" type="search" placeholder="Search in playlist… (title/artist)" />
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="controls" aria-label="Playback controls">
+          <button class="btn" id="btn-shuffle" title="Shuffle" aria-label="Shuffle">🔀</button>
+          <button class="btn" id="btn-prev" title="Previous" aria-label="Previous">⏮️</button>
+          <button class="btn large" id="btn-play" title="Play/Pause" aria-label="Play">▶️</button>
+          <button class="btn" id="btn-next" title="Next" aria-label="Next">⏭️</button>
+          <button class="btn" id="btn-repeat" title="Repeat one" aria-label="Repeat one">🔁</button>
+        </div>
+
+        <div class="progress-wrap" aria-label="Progress and seek">
+          <span class="time" id="current">0:00</span>
+          <input class="range" id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek" />
+          <span class="time" id="duration">0:00</span>
+        </div>
+
+        <div class="volume" aria-label="Volume control">
+          <span>🔉</span>
+          <input class="range" id="volume" type="range" min="0" max="1" step="0.01" value="1" />
+          <span id="volLabel">100%</span>
+        </div>
+
+        <div class="options">
+          <label class="chip" title="Autoplay next track">
+            <input type="checkbox" id="autoplay" checked /> Autoplay
+          </label>
+          <span class="chip" id="playlistCount">0 tracks</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="row" style="justify-content: space-between;">
+          <strong>Playlist</strong>
+          <button class="btn" id="btn-clear-search" title="Clear search">❌</button>
+        </div>
+        <div class="divider"></div>
+        <div class="playlist" id="playlist" role="listbox" aria-label="Playlist"></div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script>
+const tracks = [
+  { title: "Gangnam Style", artist: "PSY", src: "PSY - GANGNAM STYLE(강남스타일) MV.mp3", cover: "Gangnam_Style_Official_Cover.png" },
+  { title: "Itterashai", artist: "Ai Higuchi", src: "itterasshai.mp3", cover: "itterasshai.jpg" },
+  { title: "My Sails Are Set", artist: "AURORA", src: "My Sails Are Set (feat. AURORA)  One Piece  Official Soundtrack  Netflix.mp3", cover: "My_Sails_Are_Set.webp" },
+  { title: "Nod-Krai Theme", artist: "Genshin Impact ft. AURORA", src: "Nod-Krai - AURORA x HOYO-MiX Official Latin Lyrics  Genshin Impact Columbina OST.mp3", cover: "nod-krai-theme.webp" },
+  { title: "Runaway", artist: "AURORA", src: "AURORA - Runaway.mp3", cover: "runaway.jpg" },
+  { title: "Yoru ni Kakeru", artist: "YOASOBI", src: "YOASOBI - Racing Into The Night  Yoru Ni Kakeru (Music Video).mp3", cover: "Yoru_ni_Kakeru_cover_art.jpg" }
+];
+
+
+    const audio = document.getElementById('audio');
+    const titleEl = document.getElementById('title');
+    const artistEl = document.getElementById('artist');
+    const coverEl = document.getElementById('cover');
+    const badgeEl = document.getElementById('badge');
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnShuffle = document.getElementById('btn-shuffle');
+    const btnRepeat = document.getElementById('btn-repeat');
+
+    const seek = document.getElementById('seek');
+    const currentEl = document.getElementById('current');
+    const durationEl = document.getElementById('duration');
+
+    const volume = document.getElementById('volume');
+    const volLabel = document.getElementById('volLabel');
+
+    const autoplay = document.getElementById('autoplay');
+
+    const playlistEl = document.getElementById('playlist');
+    const playlistCount = document.getElementById('playlistCount');
+
+    const searchInput = document.getElementById('search');
+    const clearSearchBtn = document.getElementById('btn-clear-search');
+
+    let index = 0, isPlaying = false, isShuffle = false, repeatOne = false, filtered = tracks.slice();
+
+    function fmtTime(sec) { if (!isFinite(sec)) return '0:00'; const m = Math.floor(sec / 60); const s = Math.floor(sec % 60).toString().padStart(2, '0'); return `${m}:${s}`; }
+
+    function loadTrack(i) {
+      index = i;
+      const t = filtered[index];
+      if (!t) return;
+      titleEl.textContent = t.title;
+      artistEl.textContent = t.artist;
+      coverEl.src = t.cover;
+      audio.src = t.src;
+      audio.load();
+      highlightActive();
+    }
+
+    function play() { audio.play(); }
+    function pause() { audio.pause(); }
+
+    function nextTrack() {
+      if (isShuffle) {
+        const max = filtered.length; if (max <= 1) return;
+        let n; do { n = Math.floor(Math.random() * max); } while (n === index);
+        loadTrack(n);
+      } else {
+        loadTrack((index + 1) % filtered.length);
+      }
+      if (autoplay.checked || isPlaying) play();
+    }
+
+    function prevTrack() { loadTrack((index - 1 + filtered.length) % filtered.length); if (autoplay.checked || isPlaying) play(); }
+
+    function highlightActive() { [...document.querySelectorAll('.track')].forEach((el, i) => { el.classList.toggle('active', i === index); }); }
+
+    function renderPlaylist(list) {
+      playlistEl.innerHTML = '';
+      list.forEach((t, i) => {
+        const item = document.createElement('div');
+        item.className = 'track';
+        item.setAttribute('role', 'option');
+        item.innerHTML = `
+          <img loading="lazy" alt="${t.title}" src="${t.cover}">
+          <div>
+            <div class="t-title">${t.title}</div>
+            <div class="t-artist">${t.artist}</div>
+          </div>
+          <div class="time" data-idx="${i}">--:--</div>
+        `;
+        item.addEventListener('click', () => { loadTrack(i); play(); });
+        playlistEl.appendChild(item);
+
+        const a = new Audio();
+        a.src = t.src; a.preload = 'metadata';
+        a.addEventListener('loadedmetadata', () => {
+          const dur = fmtTime(a.duration);
+          const timeEl = item.querySelector('.time');
+          if (timeEl) timeEl.textContent = dur;
+        });
+      });
+      playlistCount.textContent = `${list.length} track${list.length === 1 ? '' : 's'}`;
+      highlightActive();
+    }
+
+    btnPlay.addEventListener('click', () => { if (audio.paused) play(); else pause(); });
+    btnNext.addEventListener('click', nextTrack);
+    btnPrev.addEventListener('click', prevTrack);
+    btnShuffle.addEventListener('click', () => { isShuffle = !isShuffle; btnShuffle.classList.toggle('toggled', isShuffle); });
+    btnRepeat.addEventListener('click', () => { repeatOne = !repeatOne; btnRepeat.classList.toggle('toggled', repeatOne); audio.loop = repeatOne; });
+
+    audio.addEventListener('play', () => { isPlaying = true; btnPlay.textContent = '⏸️'; badgeEl.textContent = 'PLAYING'; });
+    audio.addEventListener('pause', () => { isPlaying = false; btnPlay.textContent = '▶️'; badgeEl.textContent = 'PAUSED'; });
+    audio.addEventListener('loadedmetadata', () => { durationEl.textContent = fmtTime(audio.duration); seek.max = Math.max(1, audio.duration); });
+    audio.addEventListener('timeupdate', () => { currentEl.textContent = fmtTime(audio.currentTime); if (!seek.dragging) seek.value = audio.currentTime; });
+    audio.addEventListener('ended', () => { if (repeatOne) { audio.currentTime = 0; play(); return; } if (autoplay.checked) nextTrack(); });
+
+    seek.addEventListener('input', () => { seek.dragging = true; currentEl.textContent = fmtTime(seek.value); });
+    seek.addEventListener('change', () => { audio.currentTime = parseFloat(seek.value || 0); seek.dragging = false; });
+
+    function applyVolume(v) { audio.volume = v; volLabel.textContent = `${Math.round(v * 100)}%`; }
+    volume.addEventListener('input', (e) => applyVolume(parseFloat(e.target.value)));
+
+    function applySearch() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { filtered = tracks.slice(); }
+      else { filtered = tracks.filter(t => `${t.title} ${t.artist}`.toLowerCase().includes(q)); }
+      renderPlaylist(filtered);
+
+      const currentTrack = tracks[index];
+      const stillVisibleIndex = filtered.findIndex(t => t.src === currentTrack.src);
+
+      if (stillVisibleIndex !== -1) {
+        index = stillVisibleIndex;
+        highlightActive();
+      } else if (filtered.length) {
+        index = 0;
+        loadTrack(index);
+        if (isPlaying) play();
+      } else {
+        titleEl.textContent = 'No results';
+        artistEl.textContent = '';
+        coverEl.src = 'covers/runaway.jpg';
+        audio.removeAttribute('src');
+        durationEl.textContent = '0:00';
+        currentEl.textContent = '0:00';
+      }
+    }
+
+    searchInput.addEventListener('input', applySearch);
+    clearSearchBtn.addEventListener('click', () => { searchInput.value = ''; applySearch(); });
+
+    // init
+    renderPlaylist(tracks);
+    loadTrack(0);
+    applyVolume(1);
+  </script>
+</body>
+</html>
